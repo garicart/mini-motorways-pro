@@ -1,0 +1,463 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mini Motorways</title>
+<style>
+*{box-sizing:border-box}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ font-family:Arial,"Noto Sans TC",sans-serif;
+ background:#e9ede9;color:#45443f
+}
+button{font:inherit;border:0;cursor:pointer}
+#app{width:100%;height:100%;position:relative;overflow:hidden}
+.page{position:absolute;inset:0;display:none;overflow:hidden}
+.page.active{display:block}
+.grid{
+ position:absolute;inset:0;
+ background-image:
+ linear-gradient(#d7ded8 1px,transparent 1px),
+ linear-gradient(90deg,#d7ded8 1px,transparent 1px);
+ background-size:64px 64px;
+ pointer-events:none
+}
+
+/* 主畫面 */
+.logo{
+ position:absolute;top:19%;left:50%;
+ transform:translateX(-50%);
+ font-size:clamp(42px,7vw,78px);
+ font-weight:900;letter-spacing:-4px;
+ white-space:nowrap
+}
+.logo span{color:#e9b64d}
+.main-buttons{
+ position:absolute;top:43%;left:50%;
+ transform:translateX(-50%);
+ width:min(280px,75vw);
+ display:flex;flex-direction:column;gap:16px
+}
+.main-button{
+ height:60px;border-radius:5px;
+ background:#f2bd58;color:#45443f;
+ font-size:21px;font-weight:bold;
+ box-shadow:0 5px #d8a644
+}
+.main-button:nth-child(2){
+ background:#b8cfca;box-shadow:0 5px #91ada6
+}
+.main-button:nth-child(3){
+ background:#f5f6f2;box-shadow:0 5px #d2d8d1
+}
+.main-button:active{transform:translateY(4px);box-shadow:none}
+.road{
+ position:absolute;right:12%;top:0;height:100%;width:75px;
+ background:#f8f8f4;
+ border-left:9px solid #cbd2cc;
+ border-right:9px solid #cbd2cc;
+ pointer-events:none
+}
+.car{
+ position:absolute;left:18px;top:-40px;
+ width:20px;height:34px;border-radius:5px;
+ background:#e8b64f;
+ animation:drive 7s linear infinite
+}
+.car.blue{background:#91bdb7;animation-delay:-3.5s}
+@keyframes drive{
+ from{top:-40px}
+ to{top:105%}
+}
+
+/* 城市頁 */
+#selectPage{background:#e9ede9}
+.topbar{
+ position:absolute;z-index:5;top:3%;left:5%;right:5%;
+ display:flex;justify-content:space-between;align-items:center
+}
+.topbar h1{font-size:clamp(25px,4vw,38px);margin:0}
+.back{
+ padding:11px 22px;border-radius:5px;
+ background:#f8f8f4;color:#45443f;
+ box-shadow:0 3px #cbd2cc;font-weight:bold
+}
+
+/* 城市滑動區 */
+.city-list{
+ position:absolute;
+ top:12%;bottom:12%;
+ left:0;right:0;
+ display:flex;align-items:center;
+ gap:20px;
+ overflow-x:auto;overflow-y:hidden;
+ padding-left:7%;
+ padding-right:7%;
+ scroll-snap-type:x mandatory;
+ scroll-behavior:smooth;
+ -webkit-overflow-scrolling:touch;
+ scrollbar-width:none;
+ touch-action:pan-x;
+}
+.city-list::-webkit-scrollbar{display:none}
+
+.city-card{
+ flex:0 0 86%;
+ height:91%;
+ border:3px solid transparent;
+ border-radius:7px;
+ padding:0;
+ overflow:hidden;
+ background:#f7f8f4;
+ color:#45443f;
+ text-align:left;
+ display:flex;flex-direction:column;
+ scroll-snap-align:center;
+ transform:scale(.83);
+ opacity:.55;
+ transition:transform .2s,opacity .2s,border-color .2s;
+}
+.city-card.active{
+ transform:scale(1);
+ opacity:1;
+ border-color:#e9b64d;
+ background:#fffaf0
+}
+.map{
+ width:100%;height:62%;
+ flex-shrink:0;display:block;
+ background:#e5ebe5
+}
+.info{
+ flex:1;min-height:0;
+ padding:18px;
+ display:flex;flex-direction:column;
+ justify-content:center;gap:8px
+}
+.number{font-size:11px;color:#929d94;letter-spacing:2px}
+.name{font-size:27px;font-weight:900}
+.description{font-size:13px;line-height:1.7;color:#818b83}
+.bottom{
+ display:flex;justify-content:space-between;
+ align-items:center;margin-top:5px
+}
+.tag{font-size:10px;color:#929d94;letter-spacing:1px}
+.arrow{
+ width:30px;height:30px;border-radius:50%;
+ display:grid;place-items:center;background:#e9ede9;font-size:22px
+}
+.city-card.active .arrow{background:#f2d38d}
+
+#hint{
+ position:absolute;left:4%;bottom:3%;
+ font-size:11px;color:#828c84
+}
+#play{
+ position:absolute;right:4%;bottom:2%;
+ padding:12px 28px;border-radius:5px;
+ background:#f2bd58;color:#45443f;
+ font-weight:bold;box-shadow:0 4px #d8a644;
+ z-index:5
+}
+
+/* 選項 */
+#options{
+ position:absolute;inset:0;z-index:20;
+ background:#0005;display:none;
+ align-items:center;justify-content:center
+}
+.dialog{
+ width:min(330px,85vw);padding:30px;
+ background:#f8f8f4;border-radius:8px;text-align:center
+}
+.dialog button{
+ margin-top:15px;padding:12px 30px;
+ background:#f2bd58;border-radius:5px
+}
+
+@media(min-width:700px){
+ .city-list{padding-left:27%;padding-right:27%;gap:25px}
+ .city-card{flex-basis:46%}
+ .map{height:65%}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- 主選單 -->
+<section id="homePage" class="page active">
+ <div class="grid"></div>
+ <div class="logo">Mini Motorways<span>.</span></div>
+
+ <div class="main-buttons">
+  <button class="main-button" onclick="openSelect()">遊玩</button>
+  <button class="main-button" onclick="showOptions()">選項</button>
+  <button class="main-button" onclick="exitGame()">離開</button>
+ </div>
+
+ <div class="road">
+  <div class="car"></div>
+  <div class="car blue"></div>
+ </div>
+</section>
+
+<!-- 城市選擇 -->
+<section id="selectPage" class="page">
+ <div class="grid"></div>
+
+ <header class="topbar">
+  <h1>選擇城市</h1>
+  <button class="back" onclick="backHome()">返回</button>
+ </header>
+
+ <div class="city-list" id="cityList">
+
+  <!-- 每日挑戰 -->
+  <button class="city-card" data-city="daily">
+   <svg class="map" viewBox="0 0 400 400">
+    <rect width="400" height="400" fill="#e5ebe5"/>
+    <path d="M0 80H400M0 160H400M0 240H400M0 320H400M80 0V400M160 0V400M240 0V400M320 0V400" stroke="#d0d9d1" fill="none"/>
+    <g fill="none" stroke="#c6ceca" stroke-width="42" stroke-linejoin="round">
+     <path d="M-20 100H120L210 190H420"/>
+     <path d="M120 -20V100L210 190V420"/>
+     <path d="M310 -20V100L260 190V420"/>
+    </g>
+    <g fill="none" stroke="#fff" stroke-width="34" stroke-linejoin="round">
+     <path d="M-20 100H120L210 190H420"/>
+     <path d="M120 -20V100L210 190V420"/>
+     <path d="M310 -20V100L260 190V420"/>
+    </g>
+    <g fill="#f0c36a">
+     <rect x="25" y="25" width="55" height="45" rx="3"/>
+     <rect x="150" y="25" width="55" height="45" rx="3"/>
+     <rect x="330" y="25" width="45" height="45" rx="3"/>
+     <rect x="25" y="270" width="55" height="45" rx="3"/>
+    </g>
+    <g fill="#a9c9c1">
+     <rect x="290" y="270" width="55" height="45" rx="3"/>
+     <rect x="150" y="335" width="55" height="45" rx="3"/>
+    </g>
+   </svg>
+   <div class="info">
+    <div class="number">SPECIAL EVENT</div>
+    <div class="name">每日挑戰</div>
+    <div class="description">每天不同的地圖與規則，挑戰你的道路規劃能力。</div>
+    <div class="bottom"><span class="tag">DAILY CHALLENGE</span><span class="arrow">›</span></div>
+   </div>
+  </button>
+
+  <!-- 台北 -->
+  <button class="city-card active" data-city="taipei">
+   <svg class="map" viewBox="0 0 400 400">
+    <rect width="400" height="400" fill="#e5ebe5"/>
+    <path d="M0 80H400M0 160H400M0 240H400M0 320H400M80 0V400M160 0V400M240 0V400M320 0V400" stroke="#d0d9d1" fill="none"/>
+    <g fill="none" stroke="#c6ceca" stroke-width="42" stroke-linejoin="round">
+     <path d="M-20 120H110L200 55H310L420 150"/>
+     <path d="M110 -20V120L200 210V420"/>
+     <path d="M310 -20V55L260 150V420"/>
+     <path d="M-20 300H110L200 240H310L420 320"/>
+    </g>
+    <g fill="none" stroke="#fff" stroke-width="34" stroke-linejoin="round">
+     <path d="M-20 120H110L200 55H310L420 150"/>
+     <path d="M110 -20V120L200 210V420"/>
+     <path d="M310 -20V55L260 150V420"/>
+     <path d="M-20 300H110L200 240H310L420 320"/>
+    </g>
+    <g fill="#f0c36a">
+     <rect x="25" y="25" width="55" height="45" rx="3"/>
+     <rect x="135" y="20" width="55" height="45" rx="3"/>
+     <rect x="330" y="25" width="45" height="45" rx="3"/>
+     <rect x="25" y="220" width="55" height="45" rx="3"/>
+     <rect x="330" y="340" width="45" height="45" rx="3"/>
+    </g>
+    <g fill="#a9c9c1">
+     <rect x="230" y="20" width="55" height="45" rx="3"/>
+     <rect x="135" y="335" width="55" height="45" rx="3"/>
+     <rect x="25" y="340" width="55" height="45" rx="3"/>
+    </g>
+    <rect x="220" y="285" width="65" height="45" rx="3" fill="#c5d8b6"/>
+   </svg>
+   <div class="info">
+    <div class="number">01 · TAIWAN</div>
+    <div class="name">台北</div>
+    <div class="description">探索繁忙的城市街道，連接住宅區與商業中心。</div>
+    <div class="bottom"><span class="tag">TAIPEI</span><span class="arrow">›</span></div>
+   </div>
+  </button>
+
+  <!-- 高雄 -->
+  <button class="city-card" data-city="kaohsiung">
+   <svg class="map" viewBox="0 0 400 400">
+    <rect width="400" height="400" fill="#e5ebe5"/>
+    <path d="M0 80H400M0 160H400M0 240H400M0 320H400M80 0V400M160 0V400M240 0V400M320 0V400" stroke="#d0d9d1" fill="none"/>
+    <path d="M0 0H90Q120 70 80 135H0Z" fill="#b8d5d9"/>
+    <g fill="none" stroke="#c6ceca" stroke-width="42" stroke-linejoin="round">
+     <path d="M-20 125H120L210 195H420"/>
+     <path d="M-20 310H120L210 250H310L420 330"/>
+     <path d="M120 -20V125L210 195V420"/>
+     <path d="M310 -20V130L260 195V420"/>
+    </g>
+    <g fill="none" stroke="#fff" stroke-width="34" stroke-linejoin="round">
+     <path d="M-20 125H120L210 195H420"/>
+     <path d="M-20 310H120L210 250H310L420 330"/>
+     <path d="M120 -20V125L210 195V420"/>
+     <path d="M310 -20V130L260 195V420"/>
+    </g>
+    <g fill="#f0c36a">
+     <rect x="150" y="25" width="55" height="45" rx="3"/>
+     <rect x="240" y="25" width="55" height="45" rx="3"/>
+     <rect x="335" y="25" width="45" height="45" rx="3"/>
+     <rect x="25" y="220" width="55" height="45" rx="3"/>
+     <rect x="335" y="340" width="45" height="45" rx="3"/>
+    </g>
+    <g fill="#a9c9c1">
+     <rect x="30" y="340" width="55" height="45" rx="3"/>
+     <rect x="150" y="340" width="55" height="45" rx="3"/>
+     <rect x="240" y="340" width="55" height="45" rx="3"/>
+    </g>
+    <rect x="220" y="285" width="65" height="45" rx="3" fill="#c5d8b6"/>
+   </svg>
+   <div class="info">
+    <div class="number">02 · TAIWAN</div>
+    <div class="name">高雄</div>
+    <div class="description">從港灣到市區，規劃道路並管理不斷成長的交通。</div>
+    <div class="bottom"><span class="tag">KAOHSIUNG</span><span class="arrow">›</span></div>
+   </div>
+  </button>
+
+ </div>
+
+ <div id="hint">選擇一個城市以開始遊戲</div>
+ <button id="play" onclick="startGame()">開始遊戲</button>
+</section>
+
+<!-- 選項視窗 -->
+<div id="options">
+ <div class="dialog">
+  <h2>選項</h2>
+  <p>遊戲設定</p>
+  <button onclick="closeOptions()">完成</button>
+ </div>
+</div>
+
+</div>
+
+<script>
+const homePage=document.getElementById("homePage");
+const selectPage=document.getElementById("selectPage");
+const cityList=document.getElementById("cityList");
+const cards=Array.from(document.querySelectorAll(".city-card"));
+
+let currentCity="taipei";
+let scrollTimer=null;
+
+const cityNames={
+ daily:"每日挑戰",
+ taipei:"台北",
+ kaohsiung:"高雄"
+};
+
+function setActive(card){
+ if(!card)return;
+ cards.forEach(item=>item.classList.remove("active"));
+ card.classList.add("active");
+ currentCity=card.dataset.city;
+
+ const hints={
+  daily:"每日更新的挑戰地圖",
+  taipei:"台北 · TAIPEI",
+  kaohsiung:"高雄 · KAOHSIUNG"
+ };
+ document.getElementById("hint").textContent=hints[currentCity];
+}
+
+function centerCard(card,smooth){
+ if(!card)return;
+
+ const listRect=cityList.getBoundingClientRect();
+ const cardRect=card.getBoundingClientRect();
+
+ const difference=
+  cardRect.left+cardRect.width/2-
+  (listRect.left+listRect.width/2);
+
+ cityList.scrollTo({
+  left:cityList.scrollLeft+difference,
+  behavior:smooth?"smooth":"auto"
+ });
+
+ setActive(card);
+}
+
+function updateCenter(){
+ const listRect=cityList.getBoundingClientRect();
+ const center=listRect.left+listRect.width/2;
+
+ let nearest=null;
+ let nearestDistance=Infinity;
+
+ cards.forEach(card=>{
+  const rect=card.getBoundingClientRect();
+  const cardCenter=rect.left+rect.width/2;
+  const distance=Math.abs(center-cardCenter);
+
+  if(distance<nearestDistance){
+   nearestDistance=distance;
+   nearest=card;
+  }
+ });
+
+ setActive(nearest);
+}
+
+cityList.addEventListener("scroll",()=>{
+ updateCenter();
+
+ clearTimeout(scrollTimer);
+ scrollTimer=setTimeout(()=>{
+  updateCenter();
+ },180);
+},{passive:true});
+
+cards.forEach(card=>{
+ card.addEventListener("click",()=>{
+  centerCard(card,true);
+ });
+});
+
+function openSelect(){
+ homePage.classList.remove("active");
+ selectPage.classList.add("active");
+
+ setTimeout(()=>{
+  const taipei=cards.find(card=>card.dataset.city==="taipei");
+  centerCard(taipei,false);
+ },100);
+}
+
+function backHome(){
+ selectPage.classList.remove("active");
+ homePage.classList.add("active");
+}
+
+function showOptions(){
+ document.getElementById("options").style.display="flex";
+}
+
+function closeOptions(){
+ document.getElementById("options").style.display="none";
+}
+
+function exitGame(){
+ alert("感謝遊玩！");
+}
+
+function startGame(){
+ alert("目前選擇："+cityNames[currentCity]+"。遊戲地圖將在下一階段製作。");
+}
+</script>
+</body>
+</html>
