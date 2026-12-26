@@ -1,4 +1,3 @@
-
 using RoadSystem.Core;
 
 namespace RoadSystem.Systems;
@@ -48,6 +47,9 @@ public class Road
 
         return
             (block.item == "road" &&
+             block.type == roadType)
+            ||
+            (block.item == "factory-exit" &&
              block.type == roadType)
             ||
             (block.item == "house" &&
